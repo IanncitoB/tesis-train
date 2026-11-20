@@ -54,7 +54,8 @@ main() {
   }
   trap cleanup EXIT
 
-  echo "[run] $(date -Is) data=$DATA_EXP run=$RUN horas_max=$HOURS" | tee "$LOG"
+  # tee -a: con RESUME el log acumula todas las tandas de la misma corrida.
+  echo "[run] $(date -Is) data=$DATA_EXP run=$RUN horas_max=$HOURS resume=${RESUME:-0}" | tee -a "$LOG"
   git -C "$REPO" pull --ff-only 2>&1 | tee -a "$LOG" || echo "[run] WARN: git pull falló, sigo con el código local" | tee -a "$LOG"
   aws s3 sync "$S3/data/$DATA_EXP/" "$WORK/data/finetune/$DATA_EXP/" --only-show-errors
   if [ ! -s "$WORK/data/finetune/$DATA_EXP/rl_prompts.jsonl" ]; then
@@ -63,7 +64,9 @@ main() {
 
   local EXTRA=()
   if [ "${RESUME:-0}" = "1" ]; then
-    aws s3 sync "$S3/models/$RUN" "$OUT" --only-show-errors   # trae checkpoints si la EBS no los tiene
+    # Trae checkpoints si la EBS no los tiene (instancia nueva). Sin los logs: pisarían el actual.
+    aws s3 sync "$S3/models/$RUN" "$OUT" --only-show-errors \
+      --exclude "*.log" --exclude "run_info.txt"
     EXTRA+=(--resume)
   fi
 
