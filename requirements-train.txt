@@ -1,0 +1,43 @@
+# Versiones del venv donde se entrenó b246 (RTX 5070, Windows nativo, Python 3.12.10; pip freeze
+# del 2026-11-20). Sólo lo que interviene en el entrenamiento; Jupyter/análisis quedan afuera.
+# Diferencia inevitable con Windows: allá triton-windows==3.7.1.post27; acá torch trae el triton de Linux.
+# torch sale del índice de PyTorch (cu128): setup_instance.sh lo agrega con --extra-index-url.
+
+# --- núcleo del entrenamiento (deben coincidir con b246) ---
+torch==2.11.0
+torchvision==0.26.0
+torchao==0.17.0
+xformers==0.0.35
+unsloth==2026.8.2
+unsloth_zoo==2026.8.2
+trl==0.24.0
+transformers==5.5.0
+peft==0.20.0
+bitsandbytes==0.50.0
+accelerate==1.14.0
+datasets==4.3.0
+cut-cross-entropy==25.1.1
+diffusers==0.39.0
+
+# --- modelo / tokenizer / descargas ---
+huggingface_hub==1.26.0
+hf-xet==1.5.2
+hf_transfer==0.1.9
+safetensors==0.8.0
+tokenizers==0.22.2
+sentencepiece==0.2.2
+protobuf==7.35.1
+regex==2026.7.19
+
+# --- dependencias de datasets / unsloth con versión fija en b246 ---
+numpy==2.5.1
+pyarrow==25.0.0
+dill==0.4.0
+multiprocess==0.70.16
+fsspec==2025.9.0
+xxhash==3.8.1
+tyro==1.0.15
+msgspec==0.21.1
+psutil==7.2.2
+packaging==26.2
+tqdm==4.70.0
