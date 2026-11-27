@@ -281,7 +281,12 @@ def _numero(raw: str) -> float | None:
     m = re.fullmatch(r"(.+?)(?:\\times|×|\\cdot)10\^\{?([-+]?\d+)\}?", t)
     if m:
         base = plain_float(m.group(1))
-        return base * 10 ** int(m.group(2)) if base is not None else None
+        if base is None:
+            return None
+        try:
+            return base * 10.0 ** int(m.group(2))
+        except OverflowError:  # exponente absurdo (p. ej. 10^{400}): respuesta degenerada
+            return None
     return plain_float(t)
 
 
