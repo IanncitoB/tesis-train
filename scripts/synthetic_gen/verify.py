@@ -315,8 +315,30 @@ def extract_value_unit(gen: str) -> tuple[float | None, str | None]:
     return valor * 10 ** exp, (unit_prefix(unidad) if unidad else "")
 
 
+_TOL_CIFRAS_MAX = 0.05
+
+
+def tol_por_cifras(gold_text: str | None, tol: float = 0.02) -> float:
+    """Tolerancia relativa que respeta las cifras con que viene escrito el gold.
+
+    Los golds de scibench son las respuestas de Atkins redondeadas a 1-2 cifras ('11', '0.11', '7',
+    '-17'): 11.42 contra '11' es correcto (difiere 3.8%) pero el 2% fijo lo rechazaba. Se acepta medio
+    dígito del último lugar escrito ('11' -> ±0.5, '0.11' -> ±0.005), con techo de 5% para que un gold
+    de una sola cifra ('7', '300') no acepte cualquier cosa. Nunca baja de `tol`."""
+    if not gold_text:
+        return tol
+    t = gold_text.strip().lstrip("+-−").replace(",", "")
+    m = re.fullmatch(r"(\d*)(?:\.(\d*))?", t)
+    if not m or not t or not any(ch in "123456789" for ch in t):
+        return tol
+    valor = float(t)
+    medio = 0.5 * 10.0 ** (-len(m.group(2) or ""))
+    return max(tol, min(medio / valor, _TOL_CIFRAS_MAX))
+
+
 def check_with_unit(gen: str, gold_base: float | None, gold_unit: str | None, *, tol: float = 0.02,
-                    gold_mantissa: float | None = None) -> dict:
+                    gold_mantissa: float | None = None, gold_text: str | None = None,
+                    sign_free: bool = False) -> dict:
     """¿La respuesta final de `gen` es el gold, comparando en la unidad del gold?
 
     gold_base      valor del gold en `gold_unit` (gold_values_base de gold_all.jsonl, ya con el 10^k)
@@ -331,7 +353,12 @@ def check_with_unit(gen: str, gold_base: float | None, gold_unit: str | None, *,
       unidad_ilegible                   no se reconoció la unidad del modelo: se compara tal cual
       incompatible                      dimensiones distintas (otra magnitud): incorrecta
       sin_respuesta                     no hay valor numérico final
+
+    gold_text      el gold tal como viene en la fuente ('11', '0.11'): ensancha la tolerancia a medio
+                   dígito del último lugar escrito (`tol_por_cifras`). None = tolerancia fija `tol`.
+    sign_free      el signo depende de la convención ('work done by the gas'): se acepta ±.
     """
+    tol = tol_por_cifras(gold_text, tol)
     valor, unidad = extract_value_unit(gen)
     out = {"correct": False, "value": valor, "unit": unidad, "value_in_gold_unit": None, "mode": None}
     if valor is None or gold_base is None:
@@ -356,8 +383,11 @@ def check_with_unit(gen: str, gold_base: float | None, gold_unit: str | None, *,
             out["mode"] = modo
             candidatos = [conv]
     out["value_in_gold_unit"] = candidatos[0]
+    if sign_free:
+        candidatos += [-c for c in candidatos]
     out["correct"] = any(numeric_match(c, gold_base, tol=tol) for c in candidatos)
     if not out["correct"] and gold_mantissa is not None and not unidad:
-        out["correct"] = numeric_match(valor, gold_mantissa, tol=tol)
+        out["correct"] = any(numeric_match(v, gold_mantissa, tol=tol)
+                             for v in ([valor, -valor] if sign_free else [valor]))
         out["mode"] += "+mantisa" if out["correct"] else ""
     return out

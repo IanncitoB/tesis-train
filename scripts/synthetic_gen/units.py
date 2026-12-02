@@ -49,6 +49,8 @@ def clean_unit(raw) -> tuple[str | None, int]:
     s = re.sub(r"\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"\1/\2", s)
     s = re.sub(r"\^\s*\{\s*([-+]?\d+)\s*\}", r"^\1", s)
     s = re.sub(r"\s+", " ", s).strip()
+    # '° C' (scibench lo escribe con espacio) se leía como grado de ángulo × coulomb: incompatible con °C
+    s = re.sub(r"°\s+C\b", "°C", s)
     exp = 0
     m = _EXP_LEAD.match(s)
     if m:
